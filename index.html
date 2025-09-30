@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Parıltısı şəfəqi qısqandıran biri üçün</title>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+html,body{
+  height:100%;
+  margin:0;
+  font-family:system-ui,-apple-system,Segoe UI,Roboto;
+  background:#000;
+  overflow:hidden;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+canvas{display:none;}
+
+#startScreen{
+  position:fixed;
+  width:100%;
+  height:100%;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-direction:column;
+  background:#000;
+  color:white;
+  z-index:10;
+}
+#startBtn{
+  padding:16px 32px;
+  font-size:24px;
+  border:none;
+  border-radius:10px;
+  background:#ff0000;
+  color:white;
+  cursor:pointer;
+  font-weight:bold;
+  font-family: 'Great Vibes', cursive;
+  -webkit-tap-highlight-color: rgba(255,0,0,0.3);
+  tap-highlight-color: rgba(255,0,0,0.3);
+  outline:none;
+  transition: transform 0.1s ease, box-shadow 0.2s ease;
+}
+#startBtn:active{
+  transform: scale(0.97);
+  box-shadow: 0 0 15px rgba(255,0,0,0.5);
+}
+
+#endScreen{
+  position:fixed;
+  width:100%;
+  height:100%;
+  background:black;
+  display:none;
+  color:white;
+  z-index:10;
+  opacity:0;
+  transition: opacity 3s ease;
+  justify-content:center;
+  align-items:center;
+  flex-direction:column;
+}
+
+/* Kvadrat çərçivələr */
+.frame {
+  position:absolute;
+  width:135px;
+  height:135px;
+  border:3px solid red;
+  background-size: cover;
+  background-position: center;
+  border-radius: 8px;
+  filter: blur(8px);
+  opacity: 1;
+  transition: filter 2s ease, opacity 1s ease, transform 0.1s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+  -webkit-tap-highlight-color: rgba(255,0,0,0.3);
+  tap-highlight-color: rgba(255,0,0,0.3);
+}
+.frame.revealed {
+  filter: blur(0);
+  opacity: 1;
+}
+.frame:active{
+  transform: scale(0.97);
+  box-shadow: 0 0 15px rgba(255,0,0,0.5);
+}
+
+/* Mövqelər */
+#frame1 { top:10px; left:10px; background-image:url("media/l4.jpeg"); }
+#frame2 { top:165px; left:60%; background-image:url("media/l3.jpeg"); }
+#frame3 { top:320px; left:10px; background-image:url("media/l1.jpeg"); }
+#frame4 { top:465px; left:60%; background-image:url("media/l2.jpeg"); }
+
+/* Çərçivələrin yanındakı yazılar */
+.frame-text {
+  position:absolute;
+  color:white;
+  font-size:32px;
+  font-family: 'Great Vibes', cursive;
+  opacity:0;
+}
+#text1 { top:40px; left:180px; }
+#text2 { top:195px; left:50px; }
+#text3 { top:350px; left:180px; }
+#text4 { top:495px; left:50px; }
+
+/* Yeni ekran */
+#finalScreen {
+  position:fixed;
+  width:100%;
+  height:100%;
+  background:black;
+  display:none;
+  color:white;
+  z-index:20;
+  opacity:0;
+  transition: opacity 3s ease;
+  justify-content:center;
+  align-items:center;
+  flex-direction:column;
+  text-align:center;
+}
+
+#finalText {
+  font-size:32px;
+  font-family: 'Great Vibes', cursive;
+  margin-bottom:20px;
+  opacity:0;
+  transform: translateY(20px);
+  transition: opacity 2s ease 0s, transform 2s ease 0s;
+}
+
+#subText {
+  font-size:48px;
+  font-family: 'Great Vibes', cursive;
+  opacity:0;
+  transform: translateY(20px);
+  transition: opacity 2s ease 3s, transform 2s ease 3s;
+}
+
+.fade-in-active #finalText,
+.fade-in-active #subText {
+  opacity:1;
+  transform: translateY(0);
+}
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <button id="startBtn">Başlat</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<div id="endScreen">
+  <div class="frame" id="frame1"></div>
+  <div class="frame" id="frame2"></div>
+  <div class="frame" id="frame3"></div>
+  <div class="frame" id="frame4"></div>
+
+  <!-- Yazılar -->
+  <div class="frame-text" id="text1">And I'd break<br>my legs in half</div>
+  <div class="frame-text" id="text2">Throw my<br>arms away</div>
+  <div class="frame-text" id="text3">Just to<br>celebrate you bad</div>
+  <div class="frame-text" id="text4">On your<br>special day</div>
+</div>
+
+<div id="finalScreen">
+  <div id="finalText">I miss you</div>
+  <div id="subText">And happy birthday</div>
+</div>
+
+<audio id="bgMusic" src="media/happybirthday.mpeg"></audio>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = innerWidth;
+let H = canvas.height = innerHeight;
+
+const music = document.getElementById('bgMusic');
+music.volume = 0.3;
+music.loop = false;
+
+const COUNT = /Mobi|Android/i.test(navigator.userAgent) ? 800 : 1000;
+const PARTICLE_SIZE = 3;
+const ASSEMBLE_TIME = 45000;
+const FLOAT_DELAY = 800;
+
+let particles = [];
+let startTime = null;
+let running = true;
+
+const messages = [
+  { text: "It's", start: 10000, end: 20000, x: 35, y: 70 },
+  { text: "October", start: 10200, end: 20200, x: 60, y: 120 },
+  { text: "How could", start: 16800, end: 21000, x: 180, y: 525 },
+  { text: "I forget", start: 17000, end: 21200, x: 205, y: 575 },
+  { text: "Picture you", start: 23000, end: 42000, x: 20, y: 70 },
+  { text: "older", start: 23350, end: 42000, x: 50, y: 100 },
+  { text: "With a knife", start: 29800, end: 42000, x: 180, y: 155 },
+  { text: "in your hand", start: 30150, end: 42000, x: 180, y: 185 },
+  { text: "And a", start: 34000, end: 42000, x: 40, y: 500 },
+  { text: "chocolate cake", start: 34350, end: 42000, x: 20, y: 530 },
+  { text: "A candle", start: 37800, end: 42000, x: 190, y: 585 },
+  { text: "in your face", start: 38150, end: 42000, x: 190, y: 615 },
+];
+
+function heartPoint(t, size){
+  const x = 16 * Math.pow(Math.sin(t),3);
+  const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+  return {x: x*size, y: -y*size};
+}
+
+function generateHeartTargets(centerX, centerY, bigSize, count){
+  const targets = [];
+  for(let i=0;i<count;i++){
+    const t = (i / count) * Math.PI*2;
+    const p = heartPoint(t, bigSize/40);
+    const rx = p.x + (Math.random()-0.5)*bigSize*0.04;
+    const ry = p.y + (Math.random()-0.5)*bigSize*0.04;
+    targets.push({x:centerX+rx, y:centerY+ry});
+  }
+  return targets;
+}
+
+function initParticles(){
+  particles = [];
+  startTime = performance.now();
+  const centerX = W/2;
+  const centerY = H/2 - Math.min(H,W)*0.06;
+  const bigSize = Math.min(W,H)*0.9;
+  const targets = generateHeartTargets(centerX, centerY, bigSize, COUNT);
+
+  for(let i=0;i<COUNT;i++){
+    const side = Math.floor(Math.random()*4);
+    let sx, sy;
+    if(side===0){ sx = Math.random()*W; sy=-10;}
+    if(side===1){ sx = Math.random()*W; sy=H+10;}
+    if(side===2){ sx=-10; sy=Math.random()*H;}
+    if(side===3){ sx=W+10; sy=Math.random()*H;}
+    const target = targets[i%targets.length];
+    particles.push({x:sx, y:sy, sx, sy, tx:target.x + (Math.random()-0.5)*8, ty:target.y + (Math.random()-0.5)*8, size:(PARTICLE_SIZE*(0.5+Math.random()*0.5))/10, speed:0.0004+Math.random()*0.001, delay:Math.random()*FLOAT_DELAY});
+  }
+}
+
+function drawMessages(elapsed){
+  messages.forEach(msg=>{
+    if(elapsed >= msg.start && elapsed <= msg.end){
+      let alpha = (elapsed - msg.start)/1000;
+      if(elapsed > msg.end - 1000) alpha = (msg.end - elapsed)/1000;
+      alpha = Math.max(0, Math.min(1, alpha));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle='white';
+      ctx.font='42px "Great Vibes", cursive';
+      ctx.textAlign='left';
+      ctx.fillText(msg.text, msg.x, msg.y);
+      ctx.restore();
+    }
+  });
+}
+
+// ================== Final Text Fade Out ==================
+function fadeOutFinalScreen(startTimeMs, durationMs){
+  const finalScreen = document.getElementById('finalScreen');
+  const finalText = document.getElementById('finalText');
+  const subText = document.getElementById('subText');
+
+  setTimeout(() => {
+    finalText.style.transition = `opacity ${durationMs/1000}s ease, transform ${durationMs/1000}s ease`;
+    subText.style.transition = `opacity ${durationMs/1000}s ease, transform ${durationMs/1000}s ease`;
+
+    finalText.style.opacity = 0;
+    finalText.style.transform = 'translateY(20px)';
+    subText.style.opacity = 0;
+    subText.style.transform = 'translateY(20px)';
+
+    setTimeout(() => {
+      finalScreen.style.opacity = 0;
+    }, durationMs);
+  }, startTimeMs);
+}
+
+// ================== Animate ==================
+function animate(now){
+  if(!startTime) startTime = now || performance.now();
+  const elapsed = (now || performance.now()) - startTime;
+
+  const FADE_OUT_START = 41500;
+  const FADE_DURATION = 3000;
+
+  if(elapsed >= FADE_OUT_START){
+    const fadeElapsed = elapsed - FADE_OUT_START;
+
+    if(fadeElapsed <= FADE_DURATION){
+      const alpha = Math.min(1, fadeElapsed / FADE_DURATION);
+      canvas.style.opacity = 1 - alpha;
+      requestAnimationFrame(animate);
+      return;
+    } else {
+      const endScreen = document.getElementById('endScreen');
+      endScreen.style.display = 'flex';
+      endScreen.style.opacity = 0;
+
+      setTimeout(()=>{
+        endScreen.style.opacity = 1;
+
+        const texts = [
+          {id:'text1', start:4500}, 
+          {id:'text2', start:10500}, 
+          {id:'text3', start:17000}, 
+          {id:'text4', start:23000}
+        ];
+
+        texts.forEach(item=>{
+          const el = document.getElementById(item.id);
+          setTimeout(()=>{
+            el.style.transition = 'opacity 2s ease';
+            el.style.opacity = 1;
+          }, item.start);
+        });
+
+        setTimeout(() => {
+          endScreen.style.transition = 'opacity 3s ease';
+          endScreen.style.opacity = 0;
+
+          setTimeout(() => {
+            endScreen.style.display = 'none';
+            const finalScreen = document.getElementById('finalScreen');
+            finalScreen.style.display = 'flex';
+
+            setTimeout(() => {
+              finalScreen.style.opacity = 1;
+              setTimeout(() => {
+                finalScreen.classList.add('fade-in-active');
+                // === Fade Out çağırırıq, vaxt və müddət burada parametrdir ===
+                fadeOutFinalScreen(12000, 4000); // məsələn 8s sonra 3s müddətdə fade out
+              }, 100);
+            }, 50);
+          }, 4000);
+        }, 31000);
+
+      }, 50);
+
+      running = false;
+      return;
+    }
+  }
+
+  ctx.clearRect(0,0,W,H);
+
+  for(let i=0;i<particles.length;i++){
+    const p = particles[i];
+    const t = Math.max(0, elapsed - p.delay);
+    const prog = Math.min(1, t/ASSEMBLE_TIME);
+    const ease = 1 - Math.pow(1-prog,3);
+    const nx = p.sx + (p.tx - p.sx)*ease;
+    const ny = p.sy + (p.ty - p.sy)*ease;
+    const sway = Math.sin(elapsed*0.001 + i)*1.5*prog;
+    const swayY = Math.cos(elapsed*0.0012 + i)*1.5*prog;
+    p.x = nx + sway;
+    p.y = ny + swayY;
+    const alpha = 0.3 + 0.7*prog;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'black';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = 'red';
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = 'red';
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size+1, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawMessages(elapsed);
+
+  requestAnimationFrame(animate);
+}
+
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  document.getElementById('startScreen').style.display='none';
+  canvas.style.display='block';
+  W = canvas.width = innerWidth;
+  H = canvas.height = innerHeight;
+  initParticles();
+  animate();
+  music.play();
+});
+
+window.addEventListener('resize', ()=>{
+  W=canvas.width=innerWidth;
+  H=canvas.height=innerHeight;
+  initParticles();
+});
+
+document.querySelectorAll('.frame').forEach(frame => {
+  frame.addEventListener('click', () => {
+    frame.classList.add('revealed');
+  });
+});
+</script>
+</body>
+</html>
